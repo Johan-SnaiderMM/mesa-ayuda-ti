@@ -1,0 +1,90 @@
+@use '@angular/material' as mat;
+
+// Tema Material 3 que sigue el modo claro/oscuro del sistema.
+html {
+  color-scheme: light dark;
+  @include mat.theme(
+    (
+      color: (
+        primary: mat.$azure-palette,
+        tertiary: mat.$blue-palette,
+        theme-type: color-scheme,
+      ),
+      typography: Roboto,
+      density: 0,
+    )
+  );
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-body-large);
+}
+
+// Enlaces y foco visibles para quien navega con teclado.
+a {
+  color: var(--mat-sys-primary);
+}
+:focus-visible {
+  outline: 3px solid var(--mat-sys-primary);
+  outline-offset: 2px;
+}
+
+.pagina {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+}
+
+@media (max-width: 600px) {
+  .pagina {
+    padding: 16px 12px 32px;
+  }
+}
+
+// Etiquetas de estado y prioridad: colores que se adaptan al modo claro/oscuro.
+.insignia {
+  --fondo: light-dark(#e8eaed, #3c4043);
+  --texto: light-dark(#3c4043, #e8eaed);
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--fondo);
+  color: var(--texto);
+  font: var(--mat-sys-label-medium);
+  font-weight: 500;
+  white-space: nowrap;
+
+  &[data-tono='azul'] {
+    --fondo: light-dark(#d3e3fd, #1f3a5f);
+    --texto: light-dark(#0b3d91, #a8c7fa);
+  }
+  &[data-tono='violeta'] {
+    --fondo: light-dark(#e4d7fb, #3b2c63);
+    --texto: light-dark(#4a2a96, #cfbcff);
+  }
+  &[data-tono='ambar'] {
+    --fondo: light-dark(#ffe8b8, #5a4300);
+    --texto: light-dark(#6b4700, #ffd776);
+  }
+  &[data-tono='verde'] {
+    --fondo: light-dark(#c8f0d4, #1b4d2b);
+    --texto: light-dark(#14532d, #8ee0a8);
+  }
+  &[data-tono='rojo'] {
+    --fondo: light-dark(#fcd3d0, #6b1f1a);
+    --texto: light-dark(#8c1d18, #ffb4ab);
+  }
+}
+
+.vencido {
+  color: light-dark(#b3261e, #ffb4ab);
+  font-weight: 500;
+}
