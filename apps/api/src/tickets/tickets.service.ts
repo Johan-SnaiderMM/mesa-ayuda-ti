@@ -1,10 +1,15 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { AuthUser } from '../common/auth-user.js';
-import type { Prisma } from '../generated/prisma/client.js';
+import type { Prisma, TicketStatus } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { esTransicionValida, exigeNota, TRANSICIONES } from './domain/estados.js';
+import { puedeComentar, puedeComentarInterno, transicionesPermitidas, validarAsignacion } from './domain/permisos.js';
 import { calcularVencimiento, estaVencido } from './domain/sla.js';
 import { formatearCodigo } from './domain/ticket-code.js';
 import { filtroDeVisibilidad, puedeVerInternos } from './domain/visibilidad.js';
+import type { AssignDto } from './dto/assign.dto.js';
+import type { ChangeStatusDto } from './dto/change-status.dto.js';
+import type { CreateCommentDto } from './dto/create-comment.dto.js';
 import type { CreateTicketDto } from './dto/create-ticket.dto.js';
 import type { ListTicketsQuery } from './dto/list-tickets.query.js';
 import type { UpdateTicketDto } from './dto/update-ticket.dto.js';
@@ -30,6 +35,14 @@ function aResumen(t: Resumen) {
   return { ...t, code: formatearCodigo(t.number), overdue: estaVencido(t) };
 }
 
+const ETIQUETA_ESTADO: Readonly<Record<TicketStatus, string>> = {
+  OPEN: 'Abierto',
+  IN_PROGRESS: 'En progreso',
+  ON_HOLD: 'En espera',
+  RESOLVED: 'Resuelto',
+  CLOSED: 'Cerrado',
+};
+
 @Injectable()
 export class TicketsService {
   constructor(private readonly prisma: PrismaService) {}
@@ -51,7 +64,7 @@ export class TicketsService {
         },
         select: RESUMEN,
       });
-      await tx.ticketStatusChange.create({ data: { ticketId: creado.id, fromStatus: null, toStatus: 'OPEN', changedById: usuario.id } });
+      await tx.ticketEvent.create({ data: { ticketId: creado.id, type: 'STATUS_CHANGE', fromStatus: null, toStatus: 'OPEN', changedById: usuario.id } });
       return creado;
     });
     return aResumen(ticket);
@@ -96,7 +109,10 @@ export class TicketsService {
     };
   }
 
-  /** Detalle con comentarios (sin los internos si el usuario es solicitante) e historial. Si no puede verlo, es un 404. */
+  /**
+   * Detalle con comentarios (sin los internos si el usuario es solicitante), historial y lo que este usuario puede hacer
+   * (`permissions`): la web muestra solo esas acciones. Si no puede ver el ticket, es un 404.
+   */
   async get(usuario: AuthUser, id: string) {
     const ticket = await this.prisma.ticket.findFirst({
       where: { AND: [{ id }, filtroDeVisibilidad(usuario)] },
@@ -110,14 +126,30 @@ export class TicketsService {
           orderBy: { createdAt: 'asc' },
           select: { id: true, body: true, internal: true, createdAt: true, author: { select: { id: true, name: true, role: true } } },
         },
-        statusChanges: {
+        events: {
           orderBy: { createdAt: 'asc' },
-          select: { id: true, fromStatus: true, toStatus: true, note: true, createdAt: true, changedBy: { select: { id: true, name: true } } },
+          select: { id: true, type: true, fromStatus: true, toStatus: true, note: true, createdAt: true, changedBy: { select: { id: true, name: true } } },
         },
       },
     });
     if (!ticket) throw new NotFoundException('El ticket no existe');
-    return { ...ticket, code: formatearCodigo(ticket.number), overdue: estaVencido(ticket) };
+
+    const { events, ...resto } = ticket;
+    const datos = { status: ticket.status, requesterId: ticket.requester.id, assigneeId: ticket.assignee?.id ?? null };
+    const staff = usuario.role !== 'REQUESTER';
+    return {
+      ...resto,
+      code: formatearCodigo(ticket.number),
+      overdue: estaVencido(ticket),
+      history: events,
+      permissions: {
+        transitions: transicionesPermitidas(usuario, datos),
+        canAssign: staff && ticket.status !== 'CLOSED',
+        canEdit: ticket.status !== 'CLOSED' && (staff || (ticket.status === 'OPEN' && usuario.id === ticket.requester.id)),
+        canComment: puedeComentar(datos),
+        canCommentInternal: puedeComentarInterno(usuario),
+      },
+    };
   }
 
   async update(usuario: AuthUser, id: string, dto: UpdateTicketDto) {
@@ -154,5 +186,117 @@ export class TicketsService {
 
     const ticket = await this.prisma.ticket.update({ where: { id }, data, select: RESUMEN });
     return aResumen(ticket);
+  }
+
+  /**
+   * Cambia el estado respetando la máquina de estados:
+   * - 409 si la transición no existe (por ejemplo, de abierto a cerrado);
+   * - 403 si existe pero este usuario no puede hacerla;
+   * - 400 si falta la nota que se exige (en espera, resuelto o reabierto);
+   * - empezar a atender sin agente asigna al que lo hace; resolver y cerrar guardan su fecha; reabrir reinicia el plazo.
+   */
+  async changeStatus(usuario: AuthUser, id: string, dto: ChangeStatusDto) {
+    const ticket = await this.prisma.ticket.findFirst({
+      where: { AND: [{ id }, filtroDeVisibilidad(usuario)] },
+      select: { id: true, status: true, priority: true, requesterId: true, assigneeId: true, category: { select: { slaHoursOverride: true } } },
+    });
+    if (!ticket) throw new NotFoundException('El ticket no existe');
+
+    const desde = ticket.status;
+    const hasta = dto.status;
+    if (!esTransicionValida(desde, hasta)) {
+      const posibles = TRANSICIONES[desde].map((e) => ETIQUETA_ESTADO[e]).join(', ');
+      throw new ConflictException(
+        `No se puede pasar de «${ETIQUETA_ESTADO[desde]}» a «${ETIQUETA_ESTADO[hasta]}».` + (posibles ? ` Desde ahí solo se puede ir a: ${posibles}.` : ' Un ticket cerrado ya no cambia.'),
+      );
+    }
+    if (!transicionesPermitidas(usuario, ticket).includes(hasta)) throw new ForbiddenException('No tienes permiso para este cambio de estado');
+
+    const nota = dto.note?.trim() || null;
+    if (exigeNota(desde, hasta) && !nota) {
+      throw new BadRequestException(hasta === 'RESOLVED' ? 'Describe la solución aplicada' : hasta === 'ON_HOLD' ? 'Explica por qué se pone en espera' : 'Explica por qué reabres el ticket');
+    }
+
+    const ahora = new Date();
+    const data: Prisma.TicketUncheckedUpdateManyInput = { status: hasta };
+    const autoAsignar = hasta === 'IN_PROGRESS' && !ticket.assigneeId;
+    if (autoAsignar) data.assigneeId = usuario.id;
+    if (hasta === 'RESOLVED') data.resolvedAt = ahora;
+    if (hasta === 'CLOSED') data.closedAt = ahora;
+    if (desde === 'RESOLVED' && hasta === 'IN_PROGRESS') {
+      // Reabierto: deja de estar resuelto y el plazo vuelve a correr desde ahora.
+      data.resolvedAt = null;
+      data.dueAt = calcularVencimiento(ahora, ticket.priority, ticket.category.slaHoursOverride);
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      // La condición `status: desde` evita pisar un cambio hecho al mismo tiempo por otra persona.
+      const { count } = await tx.ticket.updateMany({ where: { id, status: desde }, data });
+      if (count === 0) throw new ConflictException('El ticket cambió de estado mientras lo editabas. Recarga la página.');
+      await tx.ticketEvent.create({ data: { ticketId: id, type: 'STATUS_CHANGE', fromStatus: desde, toStatus: hasta, note: nota, changedById: usuario.id } });
+      if (autoAsignar) {
+        await tx.ticketEvent.create({ data: { ticketId: id, type: 'ASSIGNMENT', note: `Asignado a ${usuario.name}`, changedById: usuario.id } });
+      }
+    });
+    return this.get(usuario, id);
+  }
+
+  /** Asigna el ticket a un agente (o quita la asignación con `null`). Las reglas están en `validarAsignacion`. */
+  async assign(usuario: AuthUser, id: string, dto: AssignDto) {
+    const ticket = await this.prisma.ticket.findFirst({
+      where: { AND: [{ id }, filtroDeVisibilidad(usuario)] },
+      select: { id: true, status: true, requesterId: true, assigneeId: true, assignee: { select: { name: true } } },
+    });
+    if (!ticket) throw new NotFoundException('El ticket no existe');
+
+    const resultado = validarAsignacion(usuario, ticket, dto.assigneeId);
+    if (!resultado.ok) {
+      switch (resultado.motivo) {
+        case 'sin-permiso':
+          throw new ForbiddenException('Solo el personal de atención puede asignar tickets');
+        case 'solo-a-si-mismo':
+          throw new ForbiddenException('Un agente solo puede asignarse el ticket a sí mismo');
+        case 'cerrado':
+          throw new ConflictException('Un ticket cerrado ya no se reasigna');
+        case 'necesita-agente':
+          throw new ConflictException('Un ticket en marcha necesita un agente: elige otro en vez de quitar la asignación');
+      }
+    }
+
+    const destino = dto.assigneeId
+      ? await this.prisma.user.findFirst({ where: { id: dto.assigneeId, active: true, role: { in: ['AGENT', 'ADMIN'] } }, select: { id: true, name: true } })
+      : null;
+    if (dto.assigneeId && !destino) throw new BadRequestException('Esa persona no existe o no puede atender tickets');
+
+    if ((ticket.assigneeId ?? null) === (destino?.id ?? null)) return this.get(usuario, id); // ya estaba así: nada que registrar
+
+    await this.prisma.$transaction([
+      this.prisma.ticket.update({ where: { id }, data: { assigneeId: destino?.id ?? null } }),
+      this.prisma.ticketEvent.create({
+        data: {
+          ticketId: id,
+          type: 'ASSIGNMENT',
+          note: destino ? `Asignado a ${destino.name}` : `Se quitó la asignación${ticket.assignee ? ` de ${ticket.assignee.name}` : ''}`,
+          changedById: usuario.id,
+        },
+      }),
+    ]);
+    return this.get(usuario, id);
+  }
+
+  async comment(usuario: AuthUser, id: string, dto: CreateCommentDto) {
+    const ticket = await this.prisma.ticket.findFirst({
+      where: { AND: [{ id }, filtroDeVisibilidad(usuario)] },
+      select: { id: true, status: true },
+    });
+    if (!ticket) throw new NotFoundException('El ticket no existe');
+    if (!puedeComentar(ticket)) throw new ConflictException('El ticket está cerrado y ya no admite comentarios');
+    const interno = dto.internal ?? false;
+    if (interno && !puedeComentarInterno(usuario)) throw new ForbiddenException('Solo el personal puede escribir comentarios internos');
+
+    return this.prisma.comment.create({
+      data: { ticketId: id, authorId: usuario.id, body: dto.body, internal: interno },
+      select: { id: true, body: true, internal: true, createdAt: true, author: { select: { id: true, name: true, role: true } } },
+    });
   }
 }

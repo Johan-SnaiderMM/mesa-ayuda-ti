@@ -4,7 +4,7 @@ import argon2 from 'argon2';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
-import type { Role } from '../src/generated/prisma/client.js';
+import type { Priority, Role, TicketStatus } from '../src/generated/prisma/client.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
 export const CLAVE = 'Clave-de-pruebas-1';
@@ -42,11 +42,44 @@ export async function levantarMundo(): Promise<Mundo> {
 }
 
 export async function vaciar(prisma: PrismaService): Promise<void> {
-  await prisma.$executeRawUnsafe('TRUNCATE TABLE comments, ticket_status_changes, tickets, categories, users RESTART IDENTITY CASCADE');
+  await prisma.$executeRawUnsafe('TRUNCATE TABLE comments, ticket_events, tickets, categories, users RESTART IDENTITY CASCADE');
 }
 
 /** Inicia sesión por la API y devuelve el encabezado de autorización. */
 export async function entrar(app: INestApplication, email: string): Promise<{ Authorization: string }> {
   const respuesta = await request(app.getHttpServer()).post('/api/auth/login').send({ email, password: CLAVE }).expect(200);
   return { Authorization: `Bearer ${(respuesta.body as { accessToken: string }).accessToken}` };
+}
+
+const HORA_MS = 3_600_000;
+const SLA = { CRITICAL: 4, HIGH: 8, MEDIUM: 24, LOW: 72 } as const;
+
+export interface DatosDeTicket {
+  title?: string;
+  requester: string;
+  assignee?: string | null;
+  status?: TicketStatus;
+  priority?: Priority;
+  category?: number;
+  description?: string;
+  horasDesdeCreacion?: number;
+}
+
+/** Crea un ticket directo en la base, para preparar escenarios sin pasar por la API. */
+export async function sembrarTicket(m: Mundo, datos: DatosDeTicket) {
+  const creado = new Date(Date.now() - (datos.horasDesdeCreacion ?? 0) * HORA_MS);
+  const prioridad = datos.priority ?? 'MEDIUM';
+  return m.prisma.ticket.create({
+    data: {
+      title: datos.title ?? 'Ticket de prueba',
+      description: datos.description ?? 'Descripción de prueba suficientemente larga.',
+      status: datos.status ?? 'OPEN',
+      priority: prioridad,
+      categoryId: datos.category ?? m.c.hardware,
+      requesterId: datos.requester,
+      assigneeId: datos.assignee ?? null,
+      createdAt: creado,
+      dueAt: new Date(creado.getTime() + SLA[prioridad] * HORA_MS),
+    },
+  });
 }

@@ -23,6 +23,11 @@ enum TicketStatus {
   CLOSED
 }
 
+enum EventType {
+  STATUS_CHANGE // cambió el estado del ticket
+  ASSIGNMENT // se asignó o se quitó el agente
+}
+
 enum Priority {
   LOW
   MEDIUM
@@ -40,10 +45,10 @@ model User {
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
-  requestedTickets Ticket[]             @relation("TicketRequester")
-  assignedTickets  Ticket[]             @relation("TicketAssignee")
+  requestedTickets Ticket[]      @relation("TicketRequester")
+  assignedTickets  Ticket[]      @relation("TicketAssignee")
   comments         Comment[]
-  statusChanges    TicketStatusChange[]
+  events           TicketEvent[]
 
   @@map("users")
 }
@@ -83,8 +88,8 @@ model Ticket {
   requester User     @relation("TicketRequester", fields: [requesterId], references: [id])
   assignee  User?    @relation("TicketAssignee", fields: [assigneeId], references: [id])
 
-  comments      Comment[]
-  statusChanges TicketStatusChange[]
+  comments Comment[]
+  events   TicketEvent[]
 
   @@index([status])
   @@index([assigneeId])
@@ -109,13 +114,16 @@ model Comment {
   @@map("comments")
 }
 
-/// Historial de estados: alimenta la línea de tiempo del ticket.
-model TicketStatusChange {
+/// Historial del ticket: cambios de estado y asignaciones. Alimenta la línea de tiempo.
+model TicketEvent {
   id          String        @id @default(uuid(7))
   ticketId    String        @map("ticket_id")
+  type        EventType     @default(STATUS_CHANGE)
+  /// Solo en los cambios de estado.
   fromStatus  TicketStatus? @map("from_status")
-  toStatus    TicketStatus  @map("to_status")
+  toStatus    TicketStatus? @map("to_status")
   changedById String        @map("changed_by_id")
+  /// Motivo o solución en los cambios de estado; «Asignado a …» / «Quitó la asignación» en las asignaciones.
   note        String?
   createdAt   DateTime      @default(now()) @map("created_at")
 
@@ -123,5 +131,5 @@ model TicketStatusChange {
   changedBy User   @relation(fields: [changedById], references: [id])
 
   @@index([ticketId, createdAt])
-  @@map("ticket_status_changes")
+  @@map("ticket_events")
 }

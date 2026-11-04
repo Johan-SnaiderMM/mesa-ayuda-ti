@@ -51,8 +51,8 @@ describe('Tickets (integración, PostgreSQL real)', () => {
       expect(plazo).toBeLessThan(8 * HORA + 5_000);
 
       const detalle = await api().get(`/api/tickets/${r.body.id as string}`).set(sol1).expect(200);
-      expect(detalle.body.statusChanges).toHaveLength(1);
-      expect(detalle.body.statusChanges[0]).toMatchObject({ fromStatus: null, toStatus: 'OPEN' });
+      expect(detalle.body.history).toHaveLength(1);
+      expect(detalle.body.history[0]).toMatchObject({ fromStatus: null, toStatus: 'OPEN' });
     });
 
     it('la prioridad por defecto es MEDIUM (24 h)', async () => {
@@ -88,7 +88,7 @@ describe('Tickets (integración, PostgreSQL real)', () => {
 
     beforeAll(async () => {
       await m.prisma.comment.deleteMany();
-      await m.prisma.ticketStatusChange.deleteMany();
+      await m.prisma.ticketEvent.deleteMany();
       await m.prisma.ticket.deleteMany();
       delSol1 = (await sembrar({ title: 'Ticket de Solicitante Uno', requester: m.u.sol1.id })).id;
       delSol2 = (await sembrar({ title: 'Ticket de Solicitante Dos', requester: m.u.sol2.id })).id;
@@ -143,7 +143,7 @@ describe('Tickets (integración, PostgreSQL real)', () => {
   describe('lista: filtros, búsqueda, orden y paginación', () => {
     beforeAll(async () => {
       await m.prisma.comment.deleteMany();
-      await m.prisma.ticketStatusChange.deleteMany();
+      await m.prisma.ticketEvent.deleteMany();
       await m.prisma.ticket.deleteMany();
       // 12 tickets del solicitante uno, con prioridades, estados y antigüedades distintas.
       for (let i = 1; i <= 12; i++) {
@@ -233,7 +233,7 @@ describe('Tickets (integración, PostgreSQL real)', () => {
 
     beforeAll(async () => {
       await m.prisma.comment.deleteMany();
-      await m.prisma.ticketStatusChange.deleteMany();
+      await m.prisma.ticketEvent.deleteMany();
       await m.prisma.ticket.deleteMany();
       abierto = (await sembrar({ title: 'Ticket abierto del uno', requester: m.u.sol1.id, priority: 'LOW', horasDesdeCreacion: 1 })).id;
       enCurso = (await sembrar({ title: 'Ticket en curso del uno', requester: m.u.sol1.id, status: 'IN_PROGRESS', assignee: m.u.agente1.id })).id;

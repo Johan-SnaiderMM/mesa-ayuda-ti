@@ -21,7 +21,7 @@ async function main() {
 
   await prisma.$transaction([
     prisma.comment.deleteMany(),
-    prisma.ticketStatusChange.deleteMany(),
+    prisma.ticketEvent.deleteMany(),
     prisma.ticket.deleteMany(),
     prisma.category.deleteMany(),
     prisma.user.deleteMany(),
@@ -96,7 +96,7 @@ async function main() {
     if (s.status === "CLOSED") camino.push("CLOSED");
     let previo: TicketStatus | null = null;
     for (const [i, estado] of camino.entries()) {
-      await prisma.ticketStatusChange.create({
+      await prisma.ticketEvent.create({
         data: {
           ticketId: ticket.id,
           fromStatus: previo,
@@ -109,6 +109,9 @@ async function main() {
     }
 
     if (s.assignee) {
+      await prisma.ticketEvent.create({
+        data: { ticketId: ticket.id, type: "ASSIGNMENT", note: `Asignado a ${s.assignee.name}`, changedById: admin.id, createdAt: new Date(createdAt.getTime() + 0.5 * HORA) },
+      });
       await prisma.comment.create({
         data: { ticketId: ticket.id, authorId: s.assignee.id, body: "Recibido, lo reviso y te cuento.", createdAt: new Date(createdAt.getTime() + HORA) },
       });

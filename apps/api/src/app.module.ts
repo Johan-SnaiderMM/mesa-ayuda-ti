@@ -10,6 +10,7 @@ import { validateEnv } from './config/env.js';
 import { HealthController } from './health.controller.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { TicketsModule } from './tickets/tickets.module.js';
+import { UsersModule } from './users/users.module.js';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { TicketsModule } from './tickets/tickets.module.js';
     AuthModule,
     CategoriesModule,
     TicketsModule,
+    UsersModule,
   ],
   controllers: [HealthController],
   providers: [
