@@ -1,9 +1,8 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import { IsBoolean, IsEnum, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { aBooleano } from '../../common/transformaciones.js';
 import { Priority, TicketStatus } from '../../generated/prisma/enums.js';
-
-const aBooleano = ({ value }: { value: unknown }) => (value === 'true' || value === true ? true : value === 'false' || value === false ? false : value);
 
 export const CAMPOS_DE_ORDEN = ['createdAt', 'dueAt', 'number', 'priority'] as const;
 export type CampoDeOrden = (typeof CAMPOS_DE_ORDEN)[number];

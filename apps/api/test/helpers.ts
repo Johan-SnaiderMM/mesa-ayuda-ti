@@ -63,6 +63,8 @@ export interface DatosDeTicket {
   category?: number;
   description?: string;
   horasDesdeCreacion?: number;
+  /** Cuántas horas después de crearse se resolvió (para tickets en estado RESOLVED o CLOSED). */
+  horasParaResolver?: number;
 }
 
 /** Crea un ticket directo en la base, para preparar escenarios sin pasar por la API. */
@@ -80,6 +82,8 @@ export async function sembrarTicket(m: Mundo, datos: DatosDeTicket) {
       assigneeId: datos.assignee ?? null,
       createdAt: creado,
       dueAt: new Date(creado.getTime() + SLA[prioridad] * HORA_MS),
+      resolvedAt: datos.horasParaResolver === undefined ? null : new Date(creado.getTime() + datos.horasParaResolver * HORA_MS),
+      closedAt: datos.status === 'CLOSED' && datos.horasParaResolver !== undefined ? new Date(creado.getTime() + (datos.horasParaResolver + 1) * HORA_MS) : null,
     },
   });
 }
