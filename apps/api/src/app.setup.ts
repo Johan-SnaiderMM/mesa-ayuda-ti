@@ -1,7 +1,11 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import helmet from 'helmet';
+import helmetImportado from 'helmet';
+
+// Según se compile (ESM o CommonJS, como hace el compilador de Vercel), TypeScript ve el import por defecto de helmet como la
+// función o como el módulo entero; esto vale para los dos casos.
+const helmet = ((helmetImportado as unknown as { default?: unknown }).default ?? helmetImportado) as typeof import('helmet').default;
 
 /** Configuración común de la API: la usan `main.ts` y las pruebas de integración. */
 export function configureApp(app: INestApplication, opciones: { swagger?: boolean } = {}): void {
