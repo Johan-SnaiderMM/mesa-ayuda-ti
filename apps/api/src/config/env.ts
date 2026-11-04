@@ -9,7 +9,13 @@ export interface Env {
   TIMEZONE: string;
   /** Demo pública: las cuentas de demostración no se pueden modificar. */
   DEMO_MODE: boolean;
+  /** Secreto con el que el cron de Vercel (o quien despliega) reinicia los datos de la demo; sin él, esa ruta no existe. */
+  CRON_SECRET: string;
+  /** Detrás de un proxy (Vercel): toma la IP real del visitante de la cabecera X-Forwarded-For para el límite de peticiones. */
+  TRUST_PROXY: boolean;
 }
+
+const esVerdadero = (valor: unknown): boolean => typeof valor === 'string' && ['true', '1'].includes(valor.trim().toLowerCase());
 
 export function validateEnv(config: Record<string, unknown>): Env {
   const errores: string[] = [];
@@ -28,8 +34,11 @@ export function validateEnv(config: Record<string, unknown>): Env {
     PORT: Number(config['PORT'] ?? 3000),
     CORS_ORIGIN: texto('CORS_ORIGIN', { porDefecto: 'http://localhost:4200' }),
     TIMEZONE: texto('TIMEZONE', { porDefecto: 'America/Bogota' }),
-    DEMO_MODE: typeof config['DEMO_MODE'] === 'string' && ['true', '1'].includes(config['DEMO_MODE'].trim().toLowerCase()),
+    DEMO_MODE: esVerdadero(config['DEMO_MODE']),
+    CRON_SECRET: typeof config['CRON_SECRET'] === 'string' ? config['CRON_SECRET'].trim() : '',
+    TRUST_PROXY: esVerdadero(config['TRUST_PROXY']),
   };
+  if (env.CRON_SECRET && env.CRON_SECRET.length < 16) errores.push('CRON_SECRET debe tener al menos 16 caracteres');
   if (!Number.isInteger(env.PORT) || env.PORT <= 0) errores.push('PORT debe ser un número entero positivo');
   try {
     new Intl.DateTimeFormat('en-US', { timeZone: env.TIMEZONE });

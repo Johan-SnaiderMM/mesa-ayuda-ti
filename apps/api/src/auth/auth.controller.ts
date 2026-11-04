@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import type { AuthUser } from '../common/auth-user.js';
 import { CurrentUser } from '../common/decorators/current-user.decorator.js';
 import { Public } from '../common/decorators/public.decorator.js';
@@ -12,6 +13,8 @@ import { RegisterDto } from './dto/register.dto.js';
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
+  // Más estricto que el límite general: crear cuentas en bucle o probar claves es lo que más se abusa de una demo pública.
+  @Throttle({ default: { limit: 10, ttl: 3_600_000 } })
   @Public()
   @Post('register')
   @ApiOperation({ summary: 'Crea una cuenta de solicitante y devuelve el token' })
@@ -19,6 +22,7 @@ export class AuthController {
     return this.auth.register(dto);
   }
 
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @Public()
   @Post('login')
   @HttpCode(200)

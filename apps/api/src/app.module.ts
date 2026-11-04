@@ -5,6 +5,7 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AuthModule } from './auth/auth.module.js';
 import { CategoriesModule } from './categories/categories.module.js';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard.js';
+import { DemoModule } from './demo/demo.module.js';
 import { RolesGuard } from './common/guards/roles.guard.js';
 import { validateEnv } from './config/env.js';
 import { HealthController } from './health.controller.js';
@@ -24,6 +25,7 @@ import { UsersModule } from './users/users.module.js';
     TicketsModule,
     UsersModule,
     MetricsModule,
+    DemoModule,
   ],
   controllers: [HealthController],
   providers: [

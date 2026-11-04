@@ -7,6 +7,9 @@ import helmet from 'helmet';
 export function configureApp(app: INestApplication, opciones: { swagger?: boolean } = {}): void {
   const config = app.get(ConfigService);
 
+  // Detrás de Vercel todas las peticiones llegan por un proxy: sin esto el límite de peticiones vería una sola IP para todos.
+  if (config.get<boolean>('TRUST_PROXY') === true) (app.getHttpAdapter().getInstance() as { set(clave: string, valor: unknown): void }).set('trust proxy', true);
+
   app.setGlobalPrefix('api');
   app.use(helmet());
   app.enableCors({ origin: config.getOrThrow<string>('CORS_ORIGIN').split(',').map((o) => o.trim()) });
