@@ -1,0 +1,33 @@
+import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import helmet from 'helmet';
+
+/** Configuración común de la API: la usan `main.ts` y las pruebas de integración. */
+export function configureApp(app: INestApplication, opciones: { swagger?: boolean } = {}): void {
+  const config = app.get(ConfigService);
+
+  app.setGlobalPrefix('api');
+  app.use(helmet());
+  app.enableCors({ origin: config.getOrThrow<string>('CORS_ORIGIN').split(',').map((o) => o.trim()) });
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true, // descarta campos que no están en el DTO
+      forbidNonWhitelisted: true, // y avisa con un 400 en vez de ignorarlos en silencio
+      transform: true,
+    }),
+  );
+
+  if (opciones.swagger) {
+    const documento = SwaggerModule.createDocument(
+      app,
+      new DocumentBuilder()
+        .setTitle('Mesa de ayuda TI')
+        .setDescription('API de la mesa de ayuda. Inicia sesión en POST /api/auth/login y pega el token con «Authorize».')
+        .setVersion('0.1.0')
+        .addBearerAuth()
+        .build(),
+    );
+    SwaggerModule.setup('api/docs', app, documento);
+  }
+}

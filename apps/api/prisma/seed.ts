@@ -6,7 +6,7 @@
 import "dotenv/config";
 import argon2 from "argon2";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient, Priority, Role, TicketStatus } from "../generated/prisma/client.js";
+import { PrismaClient, Priority, Role, TicketStatus } from "../src/generated/prisma/client.js";
 
 export const DEMO_PASSWORD = "Demo-2026!";
 
