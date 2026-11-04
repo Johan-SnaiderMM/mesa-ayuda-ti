@@ -30,6 +30,8 @@ export class AuthService {
   readonly isLoggedIn = computed(() => this.sesion() !== null);
   /** Agentes y administradores atienden tickets; los solicitantes solo los crean y siguen. */
   readonly isStaff = computed(() => this.user()?.role === 'AGENT' || this.user()?.role === 'ADMIN');
+  /** Solo los administradores ven las métricas y gestionan las cuentas. */
+  readonly isAdmin = computed(() => this.user()?.role === 'ADMIN');
 
   login(email: string, password: string): Observable<AuthUser> {
     return this.http.post<Session>(`${API_URL}/auth/login`, { email, password }).pipe(tap((s) => this.guardar(s)), map((s) => s.user));

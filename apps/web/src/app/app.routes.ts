@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard, invitadoGuard } from './core/auth.guard';
+import { adminGuard, authGuard, invitadoGuard } from './core/auth.guard';
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'tickets' },
@@ -33,6 +33,18 @@ export const routes: Routes = [
     canActivate: [authGuard],
     title: 'Ticket · Mesa de ayuda',
     loadComponent: () => import('./pages/ticket-detalle/ticket-detalle').then((m) => m.TicketDetallePage),
+  },
+  {
+    path: 'metricas',
+    canActivate: [authGuard, adminGuard],
+    title: 'Métricas · Mesa de ayuda',
+    loadComponent: () => import('./pages/metricas/metricas').then((m) => m.MetricasPage),
+  },
+  {
+    path: 'usuarios',
+    canActivate: [authGuard, adminGuard],
+    title: 'Usuarios · Mesa de ayuda',
+    loadComponent: () => import('./pages/usuarios/usuarios').then((m) => m.UsuariosPage),
   },
   {
     path: '**',

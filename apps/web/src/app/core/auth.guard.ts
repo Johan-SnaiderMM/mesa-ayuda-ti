@@ -9,6 +9,13 @@ export const authGuard: CanActivateFn = (_route, state) => {
   return auth.isLoggedIn() ? true : router.createUrlTree(['/login'], { queryParams: { volverA: state.url } });
 };
 
+/** Para las pantallas de administración: quien no es administrador vuelve a la lista de tickets (la API también lo rechaza con 403). */
+export const adminGuard: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  return auth.isAdmin() ? true : router.createUrlTree(['/tickets']);
+};
+
 /** Para /login y /registro: si ya hay sesión, no tiene sentido mostrarlos. */
 export const invitadoGuard: CanActivateFn = () => {
   const auth = inject(AuthService);

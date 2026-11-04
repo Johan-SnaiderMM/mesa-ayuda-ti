@@ -130,3 +130,93 @@ export interface NewTicket {
   categoryId: number;
   priority: Priority;
 }
+
+// ---- Métricas (solo administradores) ----
+
+export interface MetricsSummary {
+  active: number;
+  overdue: number;
+  unassigned: number;
+  created: number;
+  resolved: number;
+  /** Proporción (0 a 1) de los resueltos que llegó a tiempo; `null` si no hubo resueltos. */
+  slaCompliance: number | null;
+  avgResolutionHours: number | null;
+  medianResolutionHours: number | null;
+}
+
+export interface PriorityMetrics {
+  priority: Priority;
+  slaHours: number;
+  created: number;
+  resolved: number;
+  active: number;
+  overdue: number;
+  avgResolutionHours: number | null;
+  slaCompliance: number | null;
+}
+
+export interface AgentMetrics {
+  id: string;
+  name: string;
+  active: number;
+  overdue: number;
+  resolved: number;
+  avgResolutionHours: number | null;
+  slaCompliance: number | null;
+}
+
+export interface DailyPoint {
+  /** AAAA-MM-DD en la zona horaria de la organización. */
+  date: string;
+  created: number;
+  resolved: number;
+}
+
+export interface Metrics {
+  period: { days: number; from: string; to: string; timeZone: string };
+  summary: MetricsSummary;
+  byPriority: PriorityMetrics[];
+  byAgent: AgentMetrics[];
+  byCategory: { id: number; name: string; created: number }[];
+  daily: DailyPoint[];
+  byStatus: { status: TicketStatus; count: number }[];
+}
+
+// ---- Administración de usuarios (solo administradores) ----
+
+export interface UserAccount {
+  id: string;
+  email: string;
+  name: string;
+  role: Role;
+  active: boolean;
+  createdAt: string;
+  requestedTickets: number;
+  /** Tickets sin resolver que tiene asignados. */
+  assignedActive: number;
+  /** Cuenta de demostración en una demo pública: no se puede modificar. */
+  locked: boolean;
+}
+
+export interface UserQuery {
+  page?: number;
+  pageSize?: number;
+  q?: string;
+  role?: Role;
+  active?: boolean;
+}
+
+export interface NewUser {
+  email: string;
+  name: string;
+  role: Role;
+  password: string;
+}
+
+export interface UserChanges {
+  name?: string;
+  role?: Role;
+  active?: boolean;
+  password?: string;
+}

@@ -22,6 +22,10 @@ import { ETIQUETA_ROL } from './core/labels';
         <nav class="enlaces" aria-label="Principal">
           <a mat-button routerLink="/tickets" routerLinkActive="activo" [routerLinkActiveOptions]="{ exact: true }">Tickets</a>
           <a mat-button routerLink="/tickets/nuevo" routerLinkActive="activo">Nuevo ticket</a>
+          @if (auth.isAdmin()) {
+            <a mat-button routerLink="/metricas" routerLinkActive="activo">Métricas</a>
+            <a mat-button routerLink="/usuarios" routerLinkActive="activo">Usuarios</a>
+          }
         </nav>
         <span class="espacio"></span>
         <button mat-button [matMenuTriggerFor]="menu" class="usuario" aria-label="Menú de la cuenta">
@@ -78,7 +82,15 @@ import { ETIQUETA_ROL } from './core/labels';
     }
     .enlaces {
       display: flex;
+      flex: 0 1 auto;
       gap: 4px;
+      min-width: 0;
+      /* En pantallas angostas los enlaces no caben todos: se desplazan dentro de la barra en vez de ensanchar la página. */
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .enlaces a {
+      flex-shrink: 0;
     }
     .activo {
       background: var(--mat-sys-secondary-container);

@@ -4,7 +4,7 @@ import { MatPaginatorIntl } from '@angular/material/paginator';
 /** Textos del paginador de Material en español. */
 @Injectable()
 export class PaginadorEs extends MatPaginatorIntl {
-  override itemsPerPageLabel = 'Tickets por página';
+  override itemsPerPageLabel = 'Filas por página';
   override nextPageLabel = 'Página siguiente';
   override previousPageLabel = 'Página anterior';
   override firstPageLabel = 'Primera página';

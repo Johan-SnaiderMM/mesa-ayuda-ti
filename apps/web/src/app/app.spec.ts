@@ -31,4 +31,24 @@ describe('App (estructura general)', () => {
     expect(html.textContent).toContain('Ana Prueba');
     expect(html.querySelector('a.saltar')?.getAttribute('href')).toBe('#contenido');
   });
+
+  describe('enlaces de administración', () => {
+    const enlaces = async (role: string) => {
+      localStorage.setItem('mesa-ayuda.sesion', JSON.stringify({ accessToken: 't', user: { id: '1', email: 'x@x.test', name: 'Persona', role } }));
+      const fixture = TestBed.createComponent(App);
+      await fixture.whenStable();
+      return [...(fixture.nativeElement as HTMLElement).querySelectorAll('nav a')].map((a) => a.textContent?.trim());
+    };
+
+    it('el administrador ve Métricas y Usuarios', async () => {
+      expect(await enlaces('ADMIN')).toEqual(['Tickets', 'Nuevo ticket', 'Métricas', 'Usuarios']);
+    });
+
+    it('el agente y el solicitante no los ven', async () => {
+      expect(await enlaces('AGENT')).toEqual(['Tickets', 'Nuevo ticket']);
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({ imports: [App], providers: [provideRouter([]), provideHttpClient()] });
+      expect(await enlaces('REQUESTER')).toEqual(['Tickets', 'Nuevo ticket']);
+    });
+  });
 });
