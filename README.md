@@ -1,35 +1,48 @@
 # Mesa de ayuda TI
 
-Sistema de tickets de soporte, como un osTicket moderno hecho desde cero: **API en NestJS + Prisma + PostgreSQL** y **web en Angular**. Proyecto de portafolio de [Johan Moreno](https://github.com/Johan-SnaiderMM).
+Sistema de tickets de soporte, como un osTicket moderno hecho desde cero: **API en NestJS + Prisma + PostgreSQL** y **web en Angular**, con estados que se validan, asignación, comentarios internos, historial, **panel de métricas de SLA** y administración de usuarios. Proyecto de portafolio de [Johan Moreno](https://github.com/Johan-SnaiderMM).
 
-> **Estado: sprint 2 terminado** (ya se puede atender un ticket de principio a fin: estados con reglas, asignación, comentarios internos e historial, en la API y en la web). Faltan las métricas de SLA, la administración de usuarios y el despliegue (sprint 3). Los datos de la demo son 100 % ficticios.
+## Pruébalo en línea
 
-## Qué hace hoy
+**https://mesa-ayuda-ti-sandy.vercel.app**: la pantalla de inicio de sesión tiene botones para entrar como solicitante, agente o administrador. Es una demo compartida con **datos 100 % ficticios**: las cuentas de demostración están protegidas (no se pueden cambiar ni desactivar) y un cron diario vuelve a cargar los datos. La primera petición puede tardar unos segundos mientras despierta la API.
 
-- **Cuentas y roles:** registro (siempre como solicitante), inicio de sesión con JWT y contraseñas con argon2. Si desactivan una cuenta, su token deja de servir al instante.
+| Panel de métricas | Gráfico y SLA por prioridad |
+|---|---|
+| ![Resumen del panel](docs/capturas/metricas-resumen.jpg) | ![Tickets por día y SLA por prioridad](docs/capturas/metricas-grafico.jpg) |
+
+| Detalle del ticket | Administración de usuarios |
+|---|---|
+| ![Detalle con acciones, comentarios internos e historial](docs/capturas/ticket-detalle.jpg) | ![Lista de cuentas](docs/capturas/usuarios.jpg) |
+
+## Qué hace
+
+- **Cuentas y roles:** registro (siempre como solicitante), inicio de sesión con JWT y contraseñas con argon2. Si desactivan una cuenta o le cambian el rol, el efecto es inmediato aunque tenga un token vigente.
 - **Tickets:** crear (el plazo o SLA se calcula según la prioridad o la categoría), listar con **filtros, búsqueda por texto o por código (`TKT-0007`), orden y paginación**, ver el detalle y editar.
 - **Quién ve qué:** el solicitante solo ve los suyos; el agente, los asignados a él y los que nadie atiende; el administrador, todos. Un ticket ajeno responde 404, no 403. Los comentarios internos solo los ven agentes y administradores.
-- **Estados con reglas:** `abierto → en progreso → en espera / resuelto → cerrado`, con reapertura desde «resuelto». Cada cambio exige lo que corresponde: una **nota** al poner en espera, al resolver (la solución) y al reabrir; un **responsable** para cualquier estado distinto de «abierto» (si nadie lo tiene, quien empieza a atender se lo asigna); y el cierre es definitivo. Una transición inválida responde 409; si no tienes permiso, 403; si falta la nota, 400.
+- **Estados con reglas:** `abierto → en progreso → en espera / resuelto → cerrado`, con reapertura desde «resuelto». Cada cambio exige lo que corresponde: una **nota** al poner en espera, al resolver (la solución) y al reabrir; un **responsable** para cualquier estado distinto de «abierto»; y el cierre es definitivo. Transición inválida: 409; sin permiso: 403; falta la nota: 400.
 - **Sin pisarse entre dos personas:** si dos agentes cambian el mismo ticket a la vez, solo gana uno y el otro recibe un 409 claro (control de concurrencia en la base, probado con una carrera real).
-- **Asignación:** el agente solo puede tomarlo para sí; el administrador, asignarlo a cualquier agente o administrador activo. No se puede quitar el responsable de un ticket ya en curso ni reasignar uno cerrado.
-- **Comentarios:** el solicitante comenta en los suyos; agentes y administradores pueden marcar un comentario como **interno**. Un ticket cerrado ya no admite comentarios.
-- **Historial:** cada cambio de estado y cada asignación queda registrado (quién, cuándo y la nota) y se ve como línea de tiempo.
-- **Web (Angular):** la página del ticket ofrece **solo los botones que la API permite** a esa persona en ese estado, pide la nota en un cuadro cuando es obligatoria, muestra el motivo si la API rechaza algo y vuelve a leer el ticket; selector de responsable; comentarios con casilla «interno». Inicio de sesión con cuentas de demostración de un clic, filtros guardados en la URL, modo claro y oscuro automático, funciona en celular.
-- **API documentada** con Swagger en `/api/docs`, validación estricta de datos, `helmet`, CORS y límite de peticiones.
+- **Asignación, comentarios e historial:** el agente solo toma tickets para sí; el administrador asigna a cualquier agente. Cada cambio de estado y cada asignación queda en una línea de tiempo (quién, cuándo y la nota).
+- **Panel de métricas (administradores):** cumplimiento del SLA, tiempo de resolución (mediana y promedio), vencidos, sin asignar, tickets creados y resueltos por día, y reparto por prioridad, estado, categoría y agente, con periodos de 7, 14, 30 o 90 días. Los días se cuentan en la zona horaria de la organización (`America/Bogota` por defecto), no en UTC. El gráfico es SVG propio, con tooltip, teclado y una vista de tabla.
+- **Administración de usuarios (administradores):** lista con filtros, alta con rol, cambio de rol, desactivar y restablecer contraseña. Nadie puede quitarse su propio rol ni desactivarse, y no se desactiva ni se baja de rol a quien tiene tickets activos asignados.
+- **Web (Angular):** la página del ticket ofrece **solo los botones que la API permite** a esa persona en ese estado; muestra el motivo si la API rechaza algo; modo claro y oscuro automático; funciona en celular.
+- **API documentada** con Swagger en `/api/docs`, validación estricta de datos, `helmet`, CORS y límite de peticiones por IP.
 
-## Qué falta (sprint 3)
+## Arquitectura
 
-- **SLA** con panel de métricas (tickets vencidos, tiempos de resolución por prioridad y por agente).
-- Administración de usuarios (activar/desactivar, cambiar rol).
-- Despliegue con una demo pública de cuentas ficticias.
+```
+Navegador ──▶ Vercel (web, Angular estático) ──/api/*──▶ Vercel (API, NestJS en una función) ──▶ Neon (PostgreSQL)
+```
+
+La web reenvía `/api` a la API con un `rewrite` (mismo origen: sin CORS). La API es una sola función de Vercel; la base es PostgreSQL en Neon, creada desde la integración de Vercel. Las migraciones se aplican en cada despliegue y un cron diario recarga los datos de la demo. Los detalles y las lecciones del despliegue están en [`docs/despliegue.md`](docs/despliegue.md).
 
 ## Tecnologías
 
 | Parte | Tecnología |
 |---|---|
 | API | NestJS 12, TypeScript, Prisma 7 (con el adaptador `pg`), argon2, JWT, Swagger |
-| Base de datos | PostgreSQL 17 |
+| Base de datos | PostgreSQL 17 (local) · Neon (producción) |
 | Web | Angular 22 (componentes standalone, signals, zoneless) y Angular Material 3 |
+| Despliegue | Vercel (web y API), GitHub Actions para la integración continua |
 | Pruebas | Vitest: unitarias, de componentes y de **integración contra PostgreSQL real** |
 | Calidad | oxlint, GitHub Actions |
 
@@ -47,7 +60,7 @@ npm run db:local                    # PostgreSQL real sin Docker, datos en .data
 # 2) API: migraciones y datos de ejemplo
 cd apps/api
 npx prisma migrate dev              # crea las tablas
-npx prisma db seed                  # usuarios, categorías y tickets de ejemplo
+npx prisma db seed                  # usuarios, categorías y 66 tickets con historial de 4 semanas
 npm run start:dev                   # API en http://localhost:3000/api  (Swagger: /api/docs)
 
 # 3) Web
@@ -62,19 +75,30 @@ cd ../web && npm start              # http://localhost:4200 (redirige /api a la 
 | Agente | `agente1@demo.mesa-ayuda.test` |
 | Administrador | `admin@demo.mesa-ayuda.test` |
 
-La pantalla de inicio de sesión tiene botones para entrar con cada una.
+**Variables de entorno de la API** (`apps/api/.env`, hay un `.env.example`):
+
+| Variable | Para qué |
+|---|---|
+| `DATABASE_URL` | Conexión a PostgreSQL (obligatoria) |
+| `JWT_SECRET` | Firma de los tokens, mínimo 32 caracteres (obligatoria) |
+| `JWT_EXPIRES_IN` | Duración de la sesión (por defecto `8h`) |
+| `CORS_ORIGIN` | Orígenes permitidos, separados por comas |
+| `TIMEZONE` | Zona horaria de las métricas (por defecto `America/Bogota`) |
+| `DEMO_MODE` | `true` en la demo pública: las cuentas de demostración no se pueden modificar |
+| `CRON_SECRET` | Con `DEMO_MODE`, habilita `/api/demo/reset` (lo llama el cron de Vercel con este secreto) |
+| `TRUST_PROXY` | `true` detrás de un proxy, para limitar peticiones por la IP real |
 
 ## Pruebas
 
 ```bash
 cd apps/api
-npm test            # unitarias del dominio (SLA, códigos, visibilidad, estados y permisos)
+npm test            # unitarias del dominio (SLA, estados, permisos, métricas, cuentas, limitador)
 npm run test:e2e    # integración contra PostgreSQL real (base mesa_ayuda_test): necesita la base arriba
 cd ../web
 npm test -- --watch=false    # componentes, servicios, guardas e interceptor
 ```
 
-En total son **172 pruebas**: 27 unitarias y 72 de integración en la API, y 73 en la web. Las de integración levantan la API completa y comprueban, entre otras cosas, que un solicitante no ve tickets ajenos, que el plazo se recalcula al cambiar la prioridad, que desactivar una cuenta invalida su token, el ciclo de vida completo de un ticket, la tabla de qué rol puede hacer qué (409/403/400) y que dos agentes que cambian el mismo ticket a la vez no se pisan.
+En total son **294 pruebas**: 64 unitarias y 108 de integración en la API, y 122 en la web. Las de integración levantan la API completa y comprueban, entre otras cosas, que un solicitante no ve tickets ajenos, el ciclo de vida completo de un ticket, la tabla de qué rol puede hacer qué (409/403/400), que dos agentes que cambian el mismo ticket a la vez no se pisan, las cifras exactas del panel de métricas sobre un escenario conocido, y que un cambio de rol o una desactivación vale al instante con el token que la persona ya tenía.
 
 ## Plan (sprints)
 
@@ -82,7 +106,7 @@ En total son **172 pruebas**: 27 unitarias y 72 de integración en la API, y 73 
 |---|---|
 | 0 · Preparación | Monorepo, base de datos, modelo y datos de ejemplo, CI. ✔ |
 | 1 · Núcleo | Autenticación y roles, tickets con filtros y paginación, Swagger; web: inicio de sesión, lista, nuevo ticket y detalle. ✔ |
-| 2 · Flujo de trabajo | Máquina de estados, asignación, comentarios internos, historial; web: acciones en el detalle. **✔ terminado** |
-| 3 · Cierre | SLA y métricas, panel, administración de usuarios, despliegue y documentación. **← sigue** |
+| 2 · Flujo de trabajo | Máquina de estados, asignación, comentarios internos, historial; web: acciones en el detalle. ✔ |
+| 3 · Cierre | Panel de métricas de SLA, administración de usuarios, demo pública en Vercel + Neon y documentación. **✔ terminado** |
 
-Más detalle en [`docs/modelo-de-datos.md`](docs/modelo-de-datos.md).
+Más detalle en [`docs/modelo-de-datos.md`](docs/modelo-de-datos.md) y [`docs/despliegue.md`](docs/despliegue.md).
