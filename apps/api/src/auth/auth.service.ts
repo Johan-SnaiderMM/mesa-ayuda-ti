@@ -12,7 +12,10 @@ export interface SesionIniciada {
 }
 
 // Hash de relleno: si el correo no existe se verifica igual contra este, para que tardar lo mismo no delate qué correos están registrados.
-const HASH_DE_RELLENO = await argon2.hash('relleno-sin-uso');
+// Se calcula la primera vez que hace falta y no al importar el módulo: esperar un hash al cargar retrasa el arranque de la API
+// (en una función sin servidor, cada arranque en frío).
+let hashDeRelleno: Promise<string> | undefined;
+const obtenerHashDeRelleno = (): Promise<string> => (hashDeRelleno ??= argon2.hash('relleno-sin-uso'));
 
 @Injectable()
 export class AuthService {
@@ -35,7 +38,7 @@ export class AuthService {
 
   async login(dto: LoginDto): Promise<SesionIniciada> {
     const usuario = await this.prisma.user.findUnique({ where: { email: dto.email } });
-    const valido = await argon2.verify(usuario?.passwordHash ?? HASH_DE_RELLENO, dto.password).catch(() => false);
+    const valido = await argon2.verify(usuario?.passwordHash ?? (await obtenerHashDeRelleno()), dto.password).catch(() => false);
     if (!usuario || !usuario.active || !valido) throw new UnauthorizedException('Correo o contraseña incorrectos');
     return this.emitirSesion({ id: usuario.id, email: usuario.email, name: usuario.name, role: usuario.role });
   }
