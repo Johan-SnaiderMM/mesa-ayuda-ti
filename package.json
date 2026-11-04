@@ -1,0 +1,16 @@
+{
+  "name": "mesa-ayuda-ti",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Mesa de ayuda de TI: API en NestJS + Prisma + PostgreSQL y web en Angular",
+  "type": "module",
+  "scripts": {
+    "db:local": "node scripts/db-local.mjs",
+    "api": "npm --prefix apps/api run start:dev",
+    "web": "npm --prefix apps/web run start",
+    "instalar": "npm install && npm --prefix apps/api install && npm --prefix apps/web install"
+  },
+  "devDependencies": {
+    "embedded-postgres": "17.11.0-beta.19"
+  }
+}

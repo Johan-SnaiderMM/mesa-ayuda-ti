@@ -1,0 +1,127 @@
+// Modelo de datos de la mesa de ayuda. Nombres en inglés (código), tablas en snake_case.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  REQUESTER // crea y sigue sus propios tickets
+  AGENT // atiende tickets
+  ADMIN // todo lo anterior + usuarios y categorías
+}
+
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  ON_HOLD
+  RESOLVED
+  CLOSED
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+model User {
+  id           String   @id @default(uuid(7))
+  email        String   @unique
+  name         String
+  passwordHash String   @map("password_hash")
+  role         Role     @default(REQUESTER)
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  requestedTickets Ticket[]             @relation("TicketRequester")
+  assignedTickets  Ticket[]             @relation("TicketAssignee")
+  comments         Comment[]
+  statusChanges    TicketStatusChange[]
+
+  @@map("users")
+}
+
+model Category {
+  id               Int    @id @default(autoincrement())
+  name             String @unique
+  /// Sobrescribe el SLA por prioridad cuando no es null (horas para resolver).
+  slaHoursOverride Int?   @map("sla_hours_override")
+
+  tickets Ticket[]
+
+  @@map("categories")
+}
+
+model Ticket {
+  id          String       @id @default(uuid(7))
+  /// Número correlativo legible: el código que se muestra es TKT-0001, TKT-0002 …
+  number      Int          @unique @default(autoincrement())
+  title       String
+  description String
+  status      TicketStatus @default(OPEN)
+  priority    Priority     @default(MEDIUM)
+
+  categoryId  Int     @map("category_id")
+  requesterId String  @map("requester_id")
+  assigneeId  String? @map("assignee_id")
+
+  /// Fecha límite para resolver, calculada al crear según la prioridad (y la categoría).
+  dueAt      DateTime  @map("due_at")
+  resolvedAt DateTime? @map("resolved_at")
+  closedAt   DateTime? @map("closed_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+
+  category  Category @relation(fields: [categoryId], references: [id])
+  requester User     @relation("TicketRequester", fields: [requesterId], references: [id])
+  assignee  User?    @relation("TicketAssignee", fields: [assigneeId], references: [id])
+
+  comments      Comment[]
+  statusChanges TicketStatusChange[]
+
+  @@index([status])
+  @@index([assigneeId])
+  @@index([requesterId])
+  @@index([dueAt])
+  @@map("tickets")
+}
+
+model Comment {
+  id        String   @id @default(uuid(7))
+  ticketId  String   @map("ticket_id")
+  authorId  String   @map("author_id")
+  body      String
+  /// Los comentarios internos solo los ven agentes y administradores.
+  internal  Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  author User   @relation(fields: [authorId], references: [id])
+
+  @@index([ticketId, createdAt])
+  @@map("comments")
+}
+
+/// Historial de estados: alimenta la línea de tiempo del ticket.
+model TicketStatusChange {
+  id          String        @id @default(uuid(7))
+  ticketId    String        @map("ticket_id")
+  fromStatus  TicketStatus? @map("from_status")
+  toStatus    TicketStatus  @map("to_status")
+  changedById String        @map("changed_by_id")
+  note        String?
+  createdAt   DateTime      @default(now()) @map("created_at")
+
+  ticket    Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  changedBy User   @relation(fields: [changedById], references: [id])
+
+  @@index([ticketId, createdAt])
+  @@map("ticket_status_changes")
+}

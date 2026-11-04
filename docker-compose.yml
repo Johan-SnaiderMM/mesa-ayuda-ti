@@ -1,0 +1,22 @@
+# Base de datos para desarrollar si prefieres Docker en vez de `npm run db:local`.
+# Mismo usuario, clave, puerto y bases que el script local.
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: mesa
+      POSTGRES_PASSWORD: mesa
+      POSTGRES_DB: mesa_ayuda
+    ports:
+      - "5433:5432"
+    volumes:
+      - mesa_pgdata:/var/lib/postgresql/data
+      - ./scripts/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mesa -d mesa_ayuda"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  mesa_pgdata:
