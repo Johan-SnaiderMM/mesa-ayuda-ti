@@ -49,13 +49,42 @@ export interface TicketComment {
   author: PersonRef & { role: Role };
 }
 
-export interface StatusChange {
+export type EventType = 'STATUS_CHANGE' | 'ASSIGNMENT';
+
+/** Un renglón de la línea de tiempo: un cambio de estado o una asignación. */
+export interface TicketEvent {
   id: string;
+  type: EventType;
   fromStatus: TicketStatus | null;
-  toStatus: TicketStatus;
+  toStatus: TicketStatus | null;
   note: string | null;
   createdAt: string;
   changedBy: PersonRef;
+}
+
+/** Lo que el usuario actual puede hacer con este ticket (lo decide la API). */
+export interface TicketPermissions {
+  transitions: TicketStatus[];
+  canAssign: boolean;
+  canEdit: boolean;
+  canComment: boolean;
+  canCommentInternal: boolean;
+}
+
+export interface Assignable {
+  id: string;
+  name: string;
+  role: Role;
+}
+
+export interface NewComment {
+  body: string;
+  internal: boolean;
+}
+
+export interface StatusChangeRequest {
+  status: TicketStatus;
+  note?: string;
 }
 
 export interface TicketDetail extends TicketSummary {
@@ -63,7 +92,8 @@ export interface TicketDetail extends TicketSummary {
   resolvedAt: string | null;
   closedAt: string | null;
   comments: TicketComment[];
-  statusChanges: StatusChange[];
+  history: TicketEvent[];
+  permissions: TicketPermissions;
 }
 
 export interface PageMeta {

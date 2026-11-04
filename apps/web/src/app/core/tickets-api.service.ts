@@ -2,7 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_URL } from './config';
-import type { Category, NewTicket, Page, TicketDetail, TicketQuery, TicketSummary } from './models';
+import type { Assignable, Category, NewComment, NewTicket, Page, StatusChangeRequest, TicketComment, TicketDetail, TicketQuery, TicketSummary } from './models';
 
 /** Convierte el filtro en parámetros de URL, omitiendo lo que no está definido o está vacío. */
 export function aParametros(query: TicketQuery): HttpParams {
@@ -28,6 +28,24 @@ export class TicketsApi {
 
   create(ticket: NewTicket): Observable<TicketSummary> {
     return this.http.post<TicketSummary>(`${API_URL}/tickets`, ticket);
+  }
+
+  changeStatus(id: string, cambio: StatusChangeRequest): Observable<TicketDetail> {
+    return this.http.patch<TicketDetail>(`${API_URL}/tickets/${id}/status`, cambio);
+  }
+
+  /** `null` quita la asignación. */
+  assign(id: string, assigneeId: string | null): Observable<TicketDetail> {
+    return this.http.patch<TicketDetail>(`${API_URL}/tickets/${id}/assignee`, { assigneeId });
+  }
+
+  comment(id: string, comentario: NewComment): Observable<TicketComment> {
+    return this.http.post<TicketComment>(`${API_URL}/tickets/${id}/comments`, comentario);
+  }
+
+  /** Personas a las que se puede asignar un ticket (solo lo puede pedir el personal). */
+  assignable(): Observable<Assignable[]> {
+    return this.http.get<Assignable[]>(`${API_URL}/users/assignable`);
   }
 
   categories(): Observable<Category[]> {
