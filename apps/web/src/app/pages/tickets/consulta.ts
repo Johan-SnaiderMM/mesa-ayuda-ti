@@ -2,9 +2,10 @@ import type { ParamMap } from '@angular/router';
 import { ESTADOS, PRIORIDADES } from '../../core/labels';
 import type { Priority, SortField, TicketQuery, TicketStatus } from '../../core/models';
 
-export const POR_DEFECTO = { page: 1, pageSize: 10, sort: 'createdAt', order: 'desc' } as const satisfies TicketQuery;
+/** Por defecto la lista abre con lo más urgente arriba (vencidos, luego prioridad y plazo): lo decide la API. */
+export const POR_DEFECTO = { page: 1, pageSize: 10, sort: 'urgency', order: 'desc' } as const satisfies TicketQuery;
 export const TAMANOS_DE_PAGINA = [5, 10, 25, 50] as const;
-const CAMPOS_DE_ORDEN: readonly SortField[] = ['createdAt', 'dueAt', 'number', 'priority'];
+const CAMPOS_DE_ORDEN: readonly SortField[] = ['urgency', 'createdAt', 'dueAt', 'number', 'priority'];
 
 function entero(valor: string | null, minimo: number, maximo: number): number | undefined {
   if (valor === null) return undefined;

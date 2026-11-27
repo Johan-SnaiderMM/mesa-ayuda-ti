@@ -212,6 +212,7 @@ describe('Tickets (integración, PostgreSQL real)', () => {
     });
 
     it('rechaza parámetros inválidos con 400', async () => {
+      await api().get('/api/tickets?sort=urgencia').set(sol1).expect(400);
       await api().get('/api/tickets?page=0').set(sol1).expect(400);
       await api().get('/api/tickets?pageSize=500').set(sol1).expect(400);
       await api().get('/api/tickets?sort=password').set(sol1).expect(400);
@@ -222,6 +223,65 @@ describe('Tickets (integración, PostgreSQL real)', () => {
       const mio = await sembrar({ title: 'Este es del agente uno', requester: m.u.sol2.id, assignee: m.u.agente1.id, status: 'IN_PROGRESS' });
       const r = await api().get('/api/tickets?assignedToMe=true').set(agente1).expect(200);
       expect(r.body.data.map((t: { id: string }) => t.id)).toEqual([mio.id]);
+    });
+  });
+
+  describe('lista ordenada por urgencia (el orden por defecto)', () => {
+    const nombres = (cuerpo: { data: { title: string }[] }) => cuerpo.data.map((t) => t.title);
+    // Vencidos primero (D, C, A), luego los que están a tiempo (B, G, F) y al final los resueltos (E).
+    const ESPERADO = ['D crítico vencido', 'C alto vencido', 'A bajo vencido', 'B crítico a tiempo', 'G alto a tiempo', 'F medio a tiempo', 'E crítico resuelto'];
+
+    beforeAll(async () => {
+      await m.prisma.comment.deleteMany();
+      await m.prisma.ticketEvent.deleteMany();
+      await m.prisma.ticket.deleteMany();
+      // Se siembran revueltos a propósito: el orden de creación no coincide con el de urgencia.
+      await sembrar({ title: 'F medio a tiempo', requester: m.u.sol1.id, priority: 'MEDIUM', horasDesdeCreacion: 2 });
+      await sembrar({ title: 'A bajo vencido', requester: m.u.sol1.id, priority: 'LOW', horasDesdeCreacion: 100 }); // plazo 72 h: venció hace 28 h
+      await sembrar({ title: 'E crítico resuelto', requester: m.u.sol1.id, priority: 'CRITICAL', status: 'RESOLVED', horasDesdeCreacion: 10 });
+      await sembrar({ title: 'G alto a tiempo', requester: m.u.sol1.id, priority: 'HIGH', horasDesdeCreacion: 1 });
+      await sembrar({ title: 'C alto vencido', requester: m.u.sol1.id, priority: 'HIGH', horasDesdeCreacion: 20 }); // plazo 8 h: venció hace 12 h
+      await sembrar({ title: 'B crítico a tiempo', requester: m.u.sol1.id, priority: 'CRITICAL', horasDesdeCreacion: 1 });
+      await sembrar({ title: 'D crítico vencido', requester: m.u.sol1.id, priority: 'CRITICAL', status: 'IN_PROGRESS', assignee: m.u.agente1.id, horasDesdeCreacion: 10 }); // plazo 4 h: venció hace 6 h
+    });
+
+    it('sin pedir un orden, devuelve primero lo más urgente', async () => {
+      const r = await api().get('/api/tickets?pageSize=50').set(sol1).expect(200);
+      expect(nombres(r.body)).toEqual(ESPERADO);
+    });
+
+    it('sort=urgency&order=desc es lo mismo que el orden por defecto, y asc lo invierte', async () => {
+      const desc = await api().get('/api/tickets?sort=urgency&order=desc&pageSize=50').set(sol1).expect(200);
+      expect(nombres(desc.body)).toEqual(ESPERADO);
+      const asc = await api().get('/api/tickets?sort=urgency&order=asc&pageSize=50').set(sol1).expect(200);
+      expect(nombres(asc.body)).toEqual([...ESPERADO].reverse());
+    });
+
+    it('la paginación respeta el orden de urgencia y reporta el total', async () => {
+      const p1 = await api().get('/api/tickets?page=1&pageSize=3').set(sol1).expect(200);
+      const p2 = await api().get('/api/tickets?page=2&pageSize=3').set(sol1).expect(200);
+      const p3 = await api().get('/api/tickets?page=3&pageSize=3').set(sol1).expect(200);
+      expect(p1.body.meta).toEqual({ page: 1, pageSize: 3, total: 7, totalPages: 3 });
+      expect([...nombres(p1.body), ...nombres(p2.body), ...nombres(p3.body)]).toEqual(ESPERADO);
+      expect(p3.body.data).toHaveLength(1);
+    });
+
+    it('se combina con los filtros', async () => {
+      const criticos = await api().get('/api/tickets?priority=CRITICAL&pageSize=50').set(sol1).expect(200);
+      expect(nombres(criticos.body)).toEqual(['D crítico vencido', 'B crítico a tiempo', 'E crítico resuelto']);
+      const vencidos = await api().get('/api/tickets?overdue=true&pageSize=50').set(sol1).expect(200);
+      expect(nombres(vencidos.body)).toEqual(['D crítico vencido', 'C alto vencido', 'A bajo vencido']);
+    });
+
+    it('marca como vencidos solo los que corresponden', async () => {
+      const r = await api().get('/api/tickets?pageSize=50').set(sol1).expect(200);
+      expect(r.body.data.filter((t: { overdue: boolean }) => t.overdue).map((t: { title: string }) => t.title)).toEqual(['D crítico vencido', 'C alto vencido', 'A bajo vencido']);
+    });
+
+    it('una página fuera de rango devuelve la lista vacía con el total correcto', async () => {
+      const r = await api().get('/api/tickets?page=9&pageSize=3').set(sol1).expect(200);
+      expect(r.body.data).toEqual([]);
+      expect(r.body.meta.total).toBe(7);
     });
   });
 

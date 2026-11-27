@@ -17,7 +17,7 @@ Sistema de tickets de soporte, como un osTicket moderno hecho desde cero: **API 
 ## Qué hace
 
 - **Cuentas y roles:** registro (siempre como solicitante), inicio de sesión con JWT y contraseñas con argon2. Si desactivan una cuenta o le cambian el rol, el efecto es inmediato aunque tenga un token vigente.
-- **Tickets:** crear (el plazo o SLA se calcula según la prioridad o la categoría), listar con **filtros, búsqueda por texto o por código (`TKT-0007`), orden y paginación**, ver el detalle y editar.
+- **Tickets:** crear (el plazo o SLA se calcula según la prioridad o la categoría), listar con **filtros, búsqueda por texto o por código (`TKT-0007`), orden y paginación**, ver el detalle y editar. La lista abre **ordenada por urgencia**, no por orden de llegada: primero los pendientes vencidos, luego los de mayor prioridad y plazo más cercano, y al final los resueltos y cerrados (`sort=urgency`; también se puede ordenar por prioridad, plazo, código o fecha de creación).
 - **Quién ve qué:** el solicitante solo ve los suyos; el agente, los asignados a él y los que nadie atiende; el administrador, todos. Un ticket ajeno responde 404, no 403. Los comentarios internos solo los ven agentes y administradores.
 - **Estados con reglas:** `abierto → en progreso → en espera / resuelto → cerrado`, con reapertura desde «resuelto». Cada cambio exige lo que corresponde: una **nota** al poner en espera, al resolver (la solución) y al reabrir; un **responsable** para cualquier estado distinto de «abierto»; y el cierre es definitivo. Transición inválida: 409; sin permiso: 403; falta la nota: 400.
 - **Sin pisarse entre dos personas:** si dos agentes cambian el mismo ticket a la vez, solo gana uno y el otro recibe un 409 claro (control de concurrencia en la base, probado con una carrera real).
@@ -98,7 +98,7 @@ cd ../web
 npm test -- --watch=false    # componentes, servicios, guardas e interceptor
 ```
 
-En total son **294 pruebas**: 64 unitarias y 108 de integración en la API, y 122 en la web. Las de integración levantan la API completa y comprueban, entre otras cosas, que un solicitante no ve tickets ajenos, el ciclo de vida completo de un ticket, la tabla de qué rol puede hacer qué (409/403/400), que dos agentes que cambian el mismo ticket a la vez no se pisan, las cifras exactas del panel de métricas sobre un escenario conocido, y que un cambio de rol o una desactivación vale al instante con el token que la persona ya tenía.
+En total son **312 pruebas**: 72 unitarias y 114 de integración en la API, y 126 en la web. Las de integración levantan la API completa y comprueban, entre otras cosas, que un solicitante no ve tickets ajenos, el ciclo de vida completo de un ticket, la tabla de qué rol puede hacer qué (409/403/400), que dos agentes que cambian el mismo ticket a la vez no se pisan, las cifras exactas del panel de métricas sobre un escenario conocido, y que un cambio de rol o una desactivación vale al instante con el token que la persona ya tenía.
 
 ## Plan (sprints)
 

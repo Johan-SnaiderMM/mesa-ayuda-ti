@@ -6,6 +6,7 @@ import { esTransicionValida, exigeNota, TRANSICIONES } from './domain/estados.js
 import { puedeComentar, puedeComentarInterno, transicionesPermitidas, validarAsignacion } from './domain/permisos.js';
 import { calcularVencimiento, estaVencido } from './domain/sla.js';
 import { formatearCodigo } from './domain/ticket-code.js';
+import { compararPorUrgencia } from './domain/urgencia.js';
 import { filtroDeVisibilidad, puedeVerInternos } from './domain/visibilidad.js';
 import type { AssignDto } from './dto/assign.dto.js';
 import type { ChangeStatusDto } from './dto/change-status.dto.js';
@@ -91,6 +92,8 @@ export class TicketsService {
     }
 
     const where: Prisma.TicketWhereInput = { AND: condiciones };
+    if (query.sort === 'urgency') return this.listarPorUrgencia(where, query);
+
     const [total, filas] = await Promise.all([
       this.prisma.ticket.count({ where }),
       this.prisma.ticket.findMany({
@@ -106,6 +109,28 @@ export class TicketsService {
     return {
       data: filas.map(aResumen),
       meta: { page: query.page, pageSize: query.pageSize, total, totalPages: Math.max(1, Math.ceil(total / query.pageSize)) },
+    };
+  }
+
+  /**
+   * Lista ordenada por urgencia. «Vencido» depende de la hora actual, así que la base no puede ordenarlo con un `orderBy`:
+   * se leen solo cuatro columnas de los tickets que coinciden, se ordenan en memoria (`compararPorUrgencia`) y se
+   * piden completos únicamente los de la página. Es razonable para el tamaño de una mesa de ayuda; con decenas de
+   * miles de tickets abiertos habría que pasar el orden a SQL.
+   */
+  private async listarPorUrgencia(where: Prisma.TicketWhereInput, query: ListTicketsQuery) {
+    const ahora = new Date();
+    const candidatos = await this.prisma.ticket.findMany({ where, select: { id: true, status: true, priority: true, dueAt: true } });
+    candidatos.sort((a, b) => (query.order === 'asc' ? -1 : 1) * compararPorUrgencia(a, b, ahora));
+
+    const ids = candidatos.slice((query.page - 1) * query.pageSize, query.page * query.pageSize).map((t) => t.id);
+    const filas = await this.prisma.ticket.findMany({ where: { id: { in: ids } }, select: RESUMEN });
+    const porId = new Map(filas.map((f) => [f.id, f]));
+    const pagina = ids.flatMap((id) => porId.get(id) ?? []);
+
+    return {
+      data: pagina.map(aResumen),
+      meta: { page: query.page, pageSize: query.pageSize, total: candidatos.length, totalPages: Math.max(1, Math.ceil(candidatos.length / query.pageSize)) },
     };
   }
 

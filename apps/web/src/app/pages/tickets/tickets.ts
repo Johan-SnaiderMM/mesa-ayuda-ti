@@ -87,6 +87,15 @@ type Carga = { page: Page<TicketSummary> } | { error: string };
         }
       </form>
 
+      <p class="orden">
+        @if (porUrgencia()) {
+          <mat-icon aria-hidden="true">priority_high</mat-icon>
+          <span>Ordenados por urgencia: primero los vencidos, luego los de mayor prioridad y plazo más cercano. Los resueltos y cerrados van al final.</span>
+        } @else {
+          <button mat-button type="button" (click)="ordenarPorUrgencia()"><mat-icon aria-hidden="true">priority_high</mat-icon> Ordenar por urgencia</button>
+        }
+      </p>
+
       <div class="estado-carga" aria-live="polite">
         @if (cargando()) {
           <mat-progress-bar mode="indeterminate" aria-label="Cargando tickets" />
@@ -116,7 +125,7 @@ type Carga = { page: Page<TicketSummary> } | { error: string };
           </div>
         } @else {
           <div class="tabla" [class.atenuada]="cargando()">
-            <table mat-table [dataSource]="p.data" matSort matSortDisableClear [matSortActive]="consulta().sort ?? 'createdAt'" [matSortDirection]="consulta().order ?? 'desc'" (matSortChange)="ordenar($event)" aria-label="Lista de tickets">
+            <table mat-table [dataSource]="p.data" matSort matSortDisableClear [matSortActive]="porUrgencia() ? '' : (consulta().sort ?? 'createdAt')" [matSortDirection]="consulta().order ?? 'desc'" (matSortChange)="ordenar($event)" aria-label="Lista de tickets">
               <ng-container matColumnDef="code">
                 <th mat-header-cell *matHeaderCellDef mat-sort-header="number" class="oculto-movil">Código</th>
                 <td mat-cell *matCellDef="let t" class="oculto-movil">{{ t.code }}</td>
@@ -212,6 +221,20 @@ type Carga = { page: Page<TicketSummary> } | { error: string };
       flex: 1 1 280px;
       min-width: 220px;
     }
+    .orden {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0 0 8px;
+      font: var(--mat-sys-body-small);
+      color: var(--mat-sys-on-surface-variant);
+    }
+    .orden mat-icon {
+      flex: none;
+      font-size: 18px;
+      width: 18px;
+      height: 18px;
+    }
     .estado-carga {
       min-height: 4px;
       margin-bottom: 8px;
@@ -301,6 +324,7 @@ export class TicketsPage {
   private readonly params = toSignal(this.route.queryParamMap, { requireSync: true });
   protected readonly consulta = computed<TicketQuery>(() => leerConsulta(this.params()));
   protected readonly conFiltros = computed(() => hayFiltros(this.consulta()));
+  protected readonly porUrgencia = computed(() => this.consulta().sort === 'urgency');
   protected readonly columnas = computed(() =>
     this.esStaff() ? ['code', 'title', 'status', 'priority', 'requester', 'assignee', 'due', 'created'] : ['code', 'title', 'status', 'priority', 'assignee', 'due', 'created'],
   );
@@ -354,6 +378,11 @@ export class TicketsPage {
 
   protected ordenar(orden: Sort): void {
     this.cambiar({ sort: orden.active as SortField, order: orden.direction === 'asc' ? 'asc' : 'desc' });
+  }
+
+  /** Vuelve al orden por defecto después de haber ordenado por otra columna. */
+  protected ordenarPorUrgencia(): void {
+    this.cambiar({ sort: 'urgency', order: 'desc' });
   }
 
   protected cambiarPagina(evento: PageEvent): void {

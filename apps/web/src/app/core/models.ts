@@ -108,7 +108,7 @@ export interface Page<T> {
   meta: PageMeta;
 }
 
-export type SortField = 'createdAt' | 'dueAt' | 'number' | 'priority';
+export type SortField = 'urgency' | 'createdAt' | 'dueAt' | 'number' | 'priority';
 
 /** Filtros de la lista de tickets (los mismos nombres que usa la API). */
 export interface TicketQuery {

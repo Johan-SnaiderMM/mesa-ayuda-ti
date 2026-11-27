@@ -5,8 +5,15 @@ const leer = (params: Record<string, string>) => leerConsulta(convertToParamMap(
 
 describe('leerConsulta (URL → filtros)', () => {
   it('sin parámetros usa los valores por defecto', () => {
-    expect(leer({})).toMatchObject({ page: 1, pageSize: POR_DEFECTO.pageSize, sort: 'createdAt', order: 'desc' });
+    expect(leer({})).toMatchObject({ page: 1, pageSize: POR_DEFECTO.pageSize, sort: 'urgency', order: 'desc' });
     expect(leer({}).status).toBeUndefined();
+  });
+
+  it('el orden por defecto es por urgencia, y se puede pedir otro, incluido el de fecha de creación', () => {
+    expect(POR_DEFECTO.sort).toBe('urgency');
+    expect(leer({ sort: 'urgency' }).sort).toBe('urgency');
+    expect(leer({ sort: 'createdAt' }).sort).toBe('createdAt');
+    expect(leer({ sort: 'priority', order: 'asc' })).toMatchObject({ sort: 'priority', order: 'asc' });
   });
 
   it('lee estado, prioridad, búsqueda, banderas, orden y página', () => {
@@ -25,7 +32,7 @@ describe('leerConsulta (URL → filtros)', () => {
 
   it('ignora valores inválidos en vez de romper la pantalla', () => {
     const c = leer({ status: 'INVENTADO', priority: 'x', page: '-4', pageSize: '9999', sort: 'password', order: 'sideways', overdue: 'si', q: '   ' });
-    expect(c).toMatchObject({ page: 1, pageSize: 10, sort: 'createdAt', order: 'desc' });
+    expect(c).toMatchObject({ page: 1, pageSize: 10, sort: 'urgency', order: 'desc' });
     expect(c.status).toBeUndefined();
     expect(c.priority).toBeUndefined();
     expect(c.overdue).toBeUndefined();
@@ -56,6 +63,11 @@ describe('aParametrosDeUrl (filtros → URL)', () => {
       sort: 'dueAt',
       order: 'asc',
     });
+  });
+
+  it('ordenar por fecha de creación (ya no es el orden por defecto) sí queda escrito en la URL', () => {
+    expect(aParametrosDeUrl({ ...POR_DEFECTO, sort: 'createdAt' })['sort']).toBe('createdAt');
+    expect(aParametrosDeUrl({ ...POR_DEFECTO, sort: 'urgency' })['sort']).toBeNull();
   });
 
   it('lo que se escribe se puede volver a leer igual (ida y vuelta)', () => {

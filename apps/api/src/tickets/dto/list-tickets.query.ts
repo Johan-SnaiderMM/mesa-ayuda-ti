@@ -4,7 +4,7 @@ import { IsBoolean, IsEnum, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, M
 import { aBooleano } from '../../common/transformaciones.js';
 import { Priority, TicketStatus } from '../../generated/prisma/enums.js';
 
-export const CAMPOS_DE_ORDEN = ['createdAt', 'dueAt', 'number', 'priority'] as const;
+export const CAMPOS_DE_ORDEN = ['urgency', 'createdAt', 'dueAt', 'number', 'priority'] as const;
 export type CampoDeOrden = (typeof CAMPOS_DE_ORDEN)[number];
 
 export class ListTicketsQuery {
@@ -57,10 +57,15 @@ export class ListTicketsQuery {
   @IsBoolean()
   overdue?: boolean;
 
-  @ApiPropertyOptional({ enum: CAMPOS_DE_ORDEN, default: 'createdAt' })
+  @ApiPropertyOptional({
+    enum: CAMPOS_DE_ORDEN,
+    default: 'urgency',
+    description:
+      '«urgency» pone primero lo que más urgente es: pendientes antes que resueltos o cerrados, vencidos antes que a tiempo, luego mayor prioridad y plazo más cercano. Con «urgency», «desc» deja lo más urgente arriba.',
+  })
   @IsOptional()
   @IsIn(CAMPOS_DE_ORDEN)
-  sort: CampoDeOrden = 'createdAt';
+  sort: CampoDeOrden = 'urgency';
 
   @ApiPropertyOptional({ enum: ['asc', 'desc'], default: 'desc' })
   @IsOptional()

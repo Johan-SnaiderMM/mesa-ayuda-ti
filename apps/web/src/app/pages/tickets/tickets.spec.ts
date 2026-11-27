@@ -45,7 +45,7 @@ describe('TicketsPage', () => {
     const p = pedida();
     expect(p.request.params.get('page')).toBe('1');
     expect(p.request.params.get('pageSize')).toBe('10');
-    expect(p.request.params.get('sort')).toBe('createdAt');
+    expect(p.request.params.get('sort')).toBe('urgency');
     expect(p.request.params.get('order')).toBe('desc');
     p.flush(pagina([ticket(1), ticket(2, { status: 'IN_PROGRESS', assignee: { id: 'a', name: 'Carlos' } })]));
     await fixture.whenStable();
@@ -57,6 +57,33 @@ describe('TicketsPage', () => {
     expect(filas[0].textContent).toContain('Sin asignar');
     expect(filas[1].textContent).toContain('En progreso');
     expect(filas[1].textContent).toContain('Carlos');
+  });
+
+  it('avisa que la lista está ordenada por urgencia y no ofrece el botón para volver a ese orden', async () => {
+    await crear();
+    pedida().flush(pagina([ticket(1)]));
+    await fixture.whenStable();
+    expect(html().querySelector('.orden')?.textContent).toContain('Ordenados por urgencia');
+    expect(html().textContent).not.toContain('Ordenar por urgencia');
+  });
+
+  it('si ordenas por otra columna aparece «Ordenar por urgencia» y al pulsarlo vuelve a pedir ese orden', async () => {
+    await crear();
+    pedida().flush(pagina([]));
+    await TestBed.inject(Router).navigate([], { queryParams: { sort: 'createdAt', order: 'asc' } });
+    await fixture.whenStable();
+    const ultima = http.match((r) => r.url === '/api/tickets').filter((r) => !r.cancelled).at(-1)!;
+    expect(ultima.request.params.get('sort')).toBe('createdAt');
+    ultima.flush(pagina([ticket(1)]));
+    await fixture.whenStable();
+    expect(html().textContent).not.toContain('Ordenados por urgencia');
+
+    [...html().querySelectorAll('button')].find((b) => b.textContent?.includes('Ordenar por urgencia'))!.click();
+    await fixture.whenStable();
+    const siguiente = http.match((r) => r.url === '/api/tickets').filter((r) => !r.cancelled).at(-1)!;
+    expect(siguiente.request.params.get('sort')).toBe('urgency');
+    expect(siguiente.request.params.get('order')).toBe('desc');
+    siguiente.flush(pagina([ticket(1)]));
   });
 
   it('marca como vencido el ticket que pasó su plazo', async () => {
